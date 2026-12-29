@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sampleData, validateData, isOverdue, inNextWeek, filterTasks, isDate} from './model.js';
+test('los ejemplos se pueden exportar e importar sin perder datos',()=>{const data=sampleData();assert.deepEqual(validateData(JSON.parse(JSON.stringify(data))),data);});
+test('las tareas hechas no cuentan como vencidas ni próximas',()=>{const t={status:'Hecha',due:'2026-12-01'};assert.equal(isOverdue(t,'2026-12-02'),false);assert.equal(inNextWeek({...t,due:'2026-12-03'},'2026-12-02'),false);});
+test('los límites de fecha se comparan sin convertir de zona horaria',()=>{const t={status:'Pendiente',due:'2027-01-01'};assert.equal(inNextWeek(t,'2026-12-25'),true);assert.equal(inNextWeek(t,'2026-12-24'),false);assert.equal(isOverdue(t,'2027-01-01'),false);assert.equal(isOverdue(t,'2027-01-02'),true);});
+test('los filtros se combinan y buscan sin distinguir mayúsculas',()=>{const tasks=sampleData().tasks;const found=filterTasks(tasks,{project:'holds',area:'Diseño',priority:'Alta',search:'ROMO'});assert.equal(found.length,1);assert.match(found[0].title,/Romo/);assert.equal(filterTasks(tasks,{owner:'Otra persona'}).length,0);});
+test('la importación rechaza estados, referencias, fechas y duplicados inválidos',()=>{for(const mutate of [d=>d.tasks[0].status='Inventado',d=>d.tasks[0].project='inexistente',d=>d.tasks[0].due='2026-02-30',d=>d.tasks.push(d.tasks[0]),d=>d.projects.push(d.projects[0]),d=>d.tasks[0].history[0].at='ayer',d=>d.tasks[0].title='']){const data=sampleData();mutate(data);assert.throws(()=>validateData(data));}assert.equal(isDate('2028-02-29'),true);assert.equal(isDate('2027-02-29'),false);});
